@@ -16,6 +16,7 @@
 | ------ | -------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------- | --- |
 | AI-001 | 一次 README 优化对照（控上下文 vs 大上下文的 Token 差异） | [同样改一份 README，为什么 Token 差了 7 倍？](https://juejin.cn/post/7717510104395972642) | [AI-001](./AI-001/) | 已执行 |
 | JAVA-001 | Java 线程池队列容量与扩容时机 | 前 60 秒平均吞吐量对照（文章待发布） | [JAVA-001](./JAVA-001/) | 已执行 |
+| JAVA-002 | Java 并发计数 | volatile、同步方法、原子更新与 JMH 吞吐量 | [JAVA-002](./JAVA-002/) | 已执行 |
 
 ## 目录约定
 
@@ -25,7 +26,11 @@ article-labs/
 ├── LICENSE
 ├── AI-001/
 │   └── README.md
-└── JAVA-001/
+├── JAVA-001/
+│   ├── README.md
+│   └── ThreadPoolQueueExperiment.java
+└── JAVA-002/
     ├── README.md
-    └── ThreadPoolQueueExperiment.java
+    ├── correctness/
+    └── benchmark/counter-smoke/
 ```
