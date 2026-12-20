@@ -5,7 +5,7 @@
 | 文章 | 读者入口 |
 |---|---|
 | a01 · volatile 与丢失更新 | [原实验](correctness/CounterCorrectnessExperiment.java) · [掘金附录独立示例](correctness/CounterDemo.java) |
-| a02 · 同步方法与原子递增 | [原实验 C、D 组](correctness/CounterCorrectnessExperiment.java) |
+| a02 · CAS 失败就能返回余额不足吗？ | [扣减示例](correctness/BalanceDemo.java) · [复现步骤](#balance-demo) · [原计数实验 C、D 组](correctness/CounterCorrectnessExperiment.java) |
 | a03 · LongAdder 写入与汇总 | [原实验 E 组](correctness/CounterCorrectnessExperiment.java) |
 | a04 · 1 到 64 线程的吞吐量 | [基准源码](benchmark/counter-smoke/src/main/java/study/java002/CounterSmokeBench.java) · [Maven 配置](benchmark/counter-smoke/pom.xml) |
 
@@ -32,6 +32,32 @@ javap -classpath build -p -c -v CounterDemo
 ```
 
 原实验对照 count 字段的 ACC_VOLATILE 标志与 increment 方法。附录示例把字段改为 plain 和 visible，对应 incA 和 incB，仅用于复现现象。
+
+<a id="balance-demo"></a>
+## a02 · 两个线程各扣 1，为什么还剩 1？
+
+使用 JDK 17，在仓库根目录运行以下命令。只需标准库，无需 Maven。
+
+```sh
+cd JAVA-002/correctness
+javac -encoding UTF-8 -d build BalanceDemo.java
+java -cp build BalanceDemo
+```
+
+[BalanceDemo.java](correctness/BalanceDemo.java) 比较单次 CAS 和失败后重读两种做法。每轮新建一个共享的 AtomicInteger。主线程充当 T1，工作线程 T2 先读完正余额并暂停，T1 扣掉 1 后才放行 T2。两个 CountDownLatch 固定顺序，两人各申请扣 1，没有其他写者。
+
+输出五列依次为初始余额、T2 策略、T1 是否成功、T2 是否成功和最终余额。
+
+```text
+1 once true false 0
+1 retry true false 0
+2 once true false 1
+2 retry true true 0
+```
+
+初值为 1 时，两种策略都只允许一人成功。初值为 2 时，T2 首次比较失败仅说明余额不再等于 2。once 直接退出，剩余 1。retry 重读到 1 后将它改为 0，两个请求都成功。若接口约定只有余额不足才返回 false，第三行就暴露了误拒绝。
+
+这是固定交错的教学示例，不用于测量冲突概率或吞吐量。同步方法和原子自增的计数结果见上面的 C、D 组，扣减示例不运行这两组。
 
 ## 再测纯写吞吐量
 
