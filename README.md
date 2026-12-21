@@ -18,6 +18,7 @@
 | JAVA-001 | Java 线程池队列容量与扩容时机 | 前 60 秒平均吞吐量对照（文章待发布） | [JAVA-001](./JAVA-001/) | 已执行 |
 | JAVA-002 | Java 并发计数 | volatile、同步方法、原子更新与 JMH 吞吐量 | [JAVA-002](./JAVA-002/) | 已执行 |
 | JAVA-002-a02 | Java 并发条件扣减 | CAS 失败就能返回余额不足吗？用两个线程验证 | [复现说明](./JAVA-002/README.md#balance-demo) · [BalanceDemo.java](./JAVA-002/correctness/BalanceDemo.java) | 已执行 |
+| JAVA-002-a03 | Java 并发计数与发号 | LongAdder.sum() 为什么不保证原子快照？从两槽模型里的 140 说起（文章待发布） | [复现说明](./JAVA-002/README.md#reading-demo) · [CounterReadingDemo.java](./JAVA-002/reading/CounterReadingDemo.java) | 已执行 |
 
 ## 目录约定
 
@@ -36,5 +37,7 @@ article-labs/
     │   ├── CounterCorrectnessExperiment.java
     │   ├── CounterDemo.java
     │   └── BalanceDemo.java
+    ├── reading/
+    │   └── CounterReadingDemo.java
     └── benchmark/counter-smoke/
 ```

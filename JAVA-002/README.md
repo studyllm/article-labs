@@ -6,7 +6,7 @@
 |---|---|
 | a01 · volatile 与丢失更新 | [原实验](correctness/CounterCorrectnessExperiment.java) · [掘金附录独立示例](correctness/CounterDemo.java) |
 | a02 · CAS 失败就能返回余额不足吗？ | [扣减示例](correctness/BalanceDemo.java) · [复现步骤](#balance-demo) · [原计数实验 C、D 组](correctness/CounterCorrectnessExperiment.java) |
-| a03 · LongAdder 写入与汇总 | [原实验 E 组](correctness/CounterCorrectnessExperiment.java) |
+| a03 · LongAdder 汇总与发号 | [两槽与发号原实验](reading/CounterReadingDemo.java) · [复现步骤](#reading-demo) · [停写对账 E 组](correctness/CounterCorrectnessExperiment.java) |
 | a04 · 1 到 64 线程的吞吐量 | [基准源码](benchmark/counter-smoke/src/main/java/study/java002/CounterSmokeBench.java) · [Maven 配置](benchmark/counter-smoke/pom.xml) |
 
 ## 先复现自增实验
@@ -58,6 +58,35 @@ java -cp build BalanceDemo
 初值为 1 时，两种策略都只允许一人成功。初值为 2 时，T2 首次比较失败仅说明余额不再等于 2。once 直接退出，剩余 1。retry 重读到 1 后将它改为 0，两个请求都成功。若接口约定只有余额不足才返回 false，第三行就暴露了误拒绝。
 
 这是固定交错的教学示例，不用于测量冲突概率或吞吐量。同步方法和原子自增的计数结果见上面的 C、D 组，扣减示例不运行这两组。
+
+<a id="reading-demo"></a>
+## a03 · LongAdder.sum() 为什么不保证原子快照？从两槽模型里的 140 说起
+
+使用 JDK 17，从仓库根目录运行。只需标准库，无需 Maven。也可以单独下载 [CounterReadingDemo.java](reading/CounterReadingDemo.java)，在文件所在目录执行后两条命令。
+
+```sh
+cd JAVA-002/reading
+javac -encoding UTF-8 -d build CounterReadingDemo.java
+java -cp build CounterReadingDemo
+```
+
+每次运行一轮，输出五行。第二行的 seen 在这里省略了中间的整数，实际会打印从 130 到 170 的全部 41 个值。
+
+```text
+model 30+10 read=50+90 result=140 afterA=160 end=170 seen=[130, 160, 170]
+model 40x1 read=50+90 result=140 afterA=160 end=170 seen=[130, 131, ..., 169, 170]
+api ADDER_SPLIT sorted=2,2 total=2
+api ATOMIC_SPLIT sorted=2,2 total=2
+api ATOMIC_BOUND sorted=1,2 total=2
+```
+
+**先看 140 是否在轨迹中。** 主线程从两个固定的 AtomicLong 槽中先读 A，提交唯一写任务，等它完成才读 B。写任务先给 A 加 30，再给 B 加 10。第一种模型分两笔更新，第二种模型把它们拆成 40 次加一。seen 包含初值和每次更新后的总数。两次扫描都得到 50 + 90，只有逐次加一的轨迹经过 140，当时的明细是 60 和 80。这个模型没有访问 JDK 内部槽位，不能据此声称实测到 LongAdder.sum() 返回 140。
+
+**再看谁拿到了 1。** 每组从 0 开始，两个任务都递增后才通过 CyclicBarrier。LongAdder 另读 sum() 和 AtomicLong 另读 get() 都会发出两个 2。直接交出 incrementAndGet() 的返回值才能在这三组中得到 1 和 2。sorted 按号码大小排列，无法推断线程返回次序。固定调度不能估计线上重号概率。
+
+程序主动检查结果，无需开启 -ea。要核对五轮，在同一目录重复最后一条命令五次，每次都应正常退出并得到相同的五行。若出现 TimeoutException，先检查是否暂停了工作线程或机器负载过高，排除后再重跑。
+
+**与文章示例的区别**　正文用单线程 JShell 重放两槽读写，并额外推演两槽各加 10。附录用两个 FutureTask 和两个线程复现三组发号，原程序使用固定线程池。前文的 200000 来自上方自增实验 E 组，所有写者结束后才求和，本程序不运行该组。
 
 ## 再测纯写吞吐量
 
